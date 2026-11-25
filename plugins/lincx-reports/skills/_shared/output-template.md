@@ -27,6 +27,10 @@ Explain the headline. Cite the one row or driver that matters most. If nothing n
 
 `Source: dimension set "<name>" (<id>) · range <YYYY-MM-DD> → <YYYY-MM-DD> · grouped by <groupBy or "total"> · days <UTC|IANA zone> · network <network_id>`
 
+A `get_zone_report` answer has no dimension set; its footer names the call instead:
+
+`Source: get_zone_report zone <zoneId> · resolution <resolution> · range <YYYY-MM-DD> → <YYYY-MM-DD> · network <network_id>`
+
 The footer makes every result auditable — a manager can hand the answer to an analyst and they can re-run it.
 
 If the underlying MCP response was truncated, append a second footer line:

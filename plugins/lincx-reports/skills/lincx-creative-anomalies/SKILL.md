@@ -1,11 +1,13 @@
 ---
 name: lincx-creative-anomalies
-description: Use when the user asks about top/bottom creatives, zones, sites, or templates, or about WoW/DoD drops, lifts, or anomalies in Lincx delivery. Loaded by the lincx-reports router.
+description: Use when the user asks about top/bottom creatives, zones, sites, or templates, or about WoW/DoD drops, lifts, or anomalies in Lincx delivery.
 ---
 
 # Lincx — Creative anomalies
 
-You produce one of two reports based on the user's wording: **Winners/losers** or **Anomaly comparison**. Output contract is `_shared/output-template.md`.
+You produce one of two reports based on the user's wording: **Winners/losers** or **Anomaly comparison**. Output contract is `_shared/output-template.md`. The rules every report follows (date range, auth, network) are in `_shared/ground-rules.md`: read it first.
+
+**Single zone:** if the question is about one specific zone, needs no other dimension, and the user named no report, use `get_zone_report({ network_id, id, resolution, startDate, endDate })` instead of the dimension check and `report_query`. It is cheaper and skips dimension-set selection. A named report goes through the dimension check instead.
 
 ## Mode A — Winners / losers
 
@@ -31,7 +33,7 @@ Triggered by "dropped", "fell", "spiked", "this week vs last week", "today vs ye
 1. **Resolve current and prior ranges** per `_shared/date-range.md`. **Never assume "vs prior period of equal length"** — ask. Confirm both ranges back to the user before any tool call (e.g. "Current 2026-05-01 → 2026-05-07, prior 2026-04-24 → 2026-04-30 — both 7 days. Confirm?").
 2. **Resolve entity dimension** (zone / creative / site / template).
 3. **Run the dimension check** in `_shared/dimension-discovery.md` — required: the entity dimension (plus `date`/`hour` if comparing days or hours). One set must cover both ranges' needs.
-4. **Run two `report_query` calls** — one per range, same dimension set and `groupBy: ["<entity>"]`.
+4. **Run two `report_query` calls** — one per range, same dimension set (the report the user named, if any) and `groupBy: ["<entity>"]`. About one specific entity (one zone in a named report)? Both calls also carry `filter: { <entity>: "<value>" }`, the value as the dimension emits it (`_shared/mcp-call-patterns.md`).
 5. **Join client-side on the entity key.** Compute:
    - `delta_pct = (current - prior) / prior * 100`
    - `delta_abs = current - prior`
@@ -41,10 +43,6 @@ Triggered by "dropped", "fell", "spiked", "this week vs last week", "today vs ye
 7. **Sort by `|delta_pct|` descending.** Render with column order:
 
    `<entity> | current | prior | delta_pct | delta_abs`
-
-## Single-zone fast path
-
-If the user asks about a single specific zone, prefer `get_zone_report({ network_id, id, resolution, startDate, endDate })` directly. It is cheaper and avoids dimension-set selection.
 
 Apply `_shared/mcp-call-patterns.md` across both modes for pagination semantics, error-string handling, truncation detection, and the ≤ 5 tool-call budget.
 
