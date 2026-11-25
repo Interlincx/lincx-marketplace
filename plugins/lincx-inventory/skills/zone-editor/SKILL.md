@@ -1,6 +1,6 @@
 ---
 name: zone-editor
-description: Use when the user asks to create a Lincx zone, or to rename a zone, change its template or creative asset group (CAG), set or remove its data-attribute defaults, force ads or ad groups into slots (on the zone or one segment), or change its ads-per-render count, explore or experience. Gates create_zone and update_zone behind reads and confirmation.
+description: Use when the user asks to create a Lincx zone, or to rename a zone, change its template or creative asset group (CAG), set or remove its data-attribute defaults, force ads or ad groups into slots (on the zone or one segment), or change its ads-per-render count, explore or experience.
 ---
 
 # Lincx — Zone editor

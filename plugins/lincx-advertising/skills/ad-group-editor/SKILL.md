@@ -1,6 +1,6 @@
 ---
 name: ad-group-editor
-description: Use when the user asks to create a Lincx ad group, or to rename one, switch it on or off, add or remove zones in its targeting (whitelist or blacklist), or change its other targeting — states, devices, OS, time of day, blocked slots, client keys. Gates create_ad_group and update_ad_group behind reads and confirmation.
+description: Use when the user asks to create a Lincx ad group, or to rename one, switch it on or off, add or remove zones in its targeting (whitelist or blacklist), or change its other targeting — states, devices, OS, time of day, blocked slots, client keys.
 ---
 
 # Lincx — Ad group editor

@@ -105,3 +105,51 @@ test('every skill that calls report_query points at the dimension check', () => 
   }
   assert.equal(offenders.length, 0, `missing dimension-check reference:\n${offenders.join('\n')}`);
 });
+
+test('a revenue grand total queries with no groupBy, never a placeholder entity', () => {
+  const src = readFileSync(join(pluginRoot, 'skills', 'lincx-revenue-summary', 'SKILL.md'), 'utf8');
+  assert.ok(calls(src).some((body) => !/groupBy/.test(body)), 'a report_query call without groupBy');
+  assert.doesNotMatch(src, /groupBy: \[""\]/);
+});
+
+test('the single-zone shortcut skips named reports, and get_zone_report has its own footer', () => {
+  for (const f of [['_shared', 'dimension-discovery.md'], ['lincx-creative-anomalies', 'SKILL.md']]) {
+    const src = readFileSync(join(pluginRoot, 'skills', ...f), 'utf8');
+    assert.match(src, /get_zone_report[\s\S]*named[\s\S]*report/, `${f.join('/')}: shortcut limited to requests naming no report`);
+    assert.match(src, /the user named no report/, `${f.join('/')}: shortcut condition`);
+  }
+  assert.match(readFileSync(join(pluginRoot, 'skills', '_shared', 'output-template.md'), 'utf8'), /^`Source: get_zone_report zone <zoneId>/m);
+});
+
+test('a named single-zone comparison: both calls use the named report and the zone filter', () => {
+  const src = readFileSync(join(pluginRoot, 'tests', 'golden', 'creative-anomalies.md'), 'utf8');
+  const golden = src.slice(src.indexOf('(one zone, named report)'));
+  assert.doesNotMatch(golden.slice(0, golden.indexOf('**Reviewer checklist')), /get_zone_report\(/);
+  const qs = calls(golden);
+  assert.equal(qs.length, 2, 'two report_query calls');
+  for (const q of qs) {
+    assert.match(q, /dimensionSetId: "<Zones Daily id>"/);
+    assert.match(q, /filter: \{ zone: "NewSeniorDeals\.com" \}/);
+  }
+  assert.match(readFileSync(join(pluginRoot, 'skills', 'lincx-creative-anomalies', 'SKILL.md'), 'utf8'), /Both calls also carry `filter:/);
+});
+
+test('revenue date-only rows render with a date column', () => {
+  const src = readFileSync(join(pluginRoot, 'skills', 'lincx-revenue-summary', 'SKILL.md'), 'utf8');
+  assert.match(src, /Grand-total series: `date \| revenue \| impressions \| fill_rate \| rpm`/);
+});
+
+test('revenue: a single grand total has no totals row, and only the other shapes add one', () => {
+  const src = readFileSync(join(pluginRoot, 'skills', 'lincx-revenue-summary', 'SKILL.md'), 'utf8');
+  const render = src.slice(src.indexOf('6. **Render**'), src.indexOf('Apply `_shared/mcp-call-patterns.md`'));
+  assert.match(render, /Grand total: one row[^\n]*no totals row/);
+  assert.doesNotMatch(render, /^\s*Plus a \*\*totals row\*\*/m, 'an unscoped totals-row rule contradicts the grand total');
+  assert.match(render, /Breakdown and grand-total series only: a \*\*totals row\*\*/);
+});
+
+test('the 31-day event-key check applies only to ranges that reach the last 31 days', () => {
+  const src = readFileSync(join(pluginRoot, 'skills', '_shared', 'dimension-discovery.md'), 'utf8');
+  const s = src.slice(src.indexOf('## Verifying filter values exist'));
+  assert.match(s, /requested range reaches into the last 31 days/);
+  assert.match(s, /ends more than 31 days ago skips this check/);
+});

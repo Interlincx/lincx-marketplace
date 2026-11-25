@@ -31,7 +31,7 @@ Required `zone`, `geoRegion`, `date`, `hour` → no set has all four.
 ## (d) The user asks to add, confirms, and the add goes through
 
 **User:** Add `hour` to Geo Daily. *(after the review finds no set with `geoRegion` and `hour`)* Yes, go ahead.
-**Expected:** the review, then one pre-flight message with all six points (target and dimensions, shared report, 24x rows, 12-dimension limit, no equal active set, last write wins). Only after "go ahead" in the next turn: `add_dimensions_to_set({ network_id, id: "ab12cd-mn78op", dimensions: ["hour"] })`, then the one-line result and `report_query`.
+**Expected:** the review, then one pre-flight message with all six points (target and dimensions, shared report, 24x rows, 12-dimension limit, no equal active set, last write wins). Only after "go ahead" in the next turn: `add_dimensions_to_set({ network_id, id: "ab12cd-mn78op", dimensions: ["hour"] })`, then the one-line result and stop: the user asked for a configuration change, not data, so no date question and no `report_query`.
 
 ## (e) The user declines
 

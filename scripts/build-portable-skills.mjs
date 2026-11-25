@@ -43,6 +43,10 @@ const PLUGIN_ROOT_DIRS = ['references', 'scripts'];
 // Agent Skills spec (agentskills.io): lowercase-hyphen name matching its folder, ≤ 64 chars;
 // description ≤ 1024 chars.
 const NAME_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+// Top-level frontmatter fields the spec allows. Claude Code-only ones (`argument-hint`) make strict hosts reject the upload.
+// A top-level frontmatter key, quoted or not: `argument-hint:`, `"argument-hint":`, `'argument-hint':`.
+const KEY_RE = /^(["']?)([A-Za-z0-9_-]+)\1\s*:\s*(.*)$/;
+const SPEC_FIELDS = new Set(['name', 'description', 'license', 'compatibility', 'metadata', 'allowed-tools']);
 
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
@@ -56,7 +60,7 @@ function frontmatter(text) {
   const m = text.match(/^---\n([\s\S]*?)\n---\n/);
   if (!m) return null;
   return Object.fromEntries(
-    m[1].split('\n').map((l) => l.match(/^([a-z-]+):\s*(.*)$/)).filter(Boolean).map(([, k, v]) => [k, v.trim()]),
+    m[1].split('\n').map((l) => l.match(KEY_RE)).filter(Boolean).map(([, , k, v]) => [k, v.trim()]),
   );
 }
 
@@ -68,6 +72,10 @@ const isCheckablePath = (p) => /^(_shared|references|scripts)\/.*\.[a-z]+$/.test
 function build(skillDir, pluginDir, dest) {
   cpSync(skillDir, dest, { recursive: true });
   const copied = new Set();
+
+  const skillMd = join(dest, 'SKILL.md');
+  writeFileSync(skillMd, readFileSync(skillMd, 'utf8').replace(/^---\n[\s\S]*?\n---\n/, (fm) =>
+    fm.split('\n').filter((l) => { const k = l.match(KEY_RE)?.[2]; return !k || SPEC_FIELDS.has(k); }).join('\n')));
 
   // lincx-reports: sibling `_shared/` sits next to the skill folders.
   const shared = join(dirname(skillDir), '_shared');
@@ -107,6 +115,7 @@ function check(dest, name) {
   const problems = [];
   const fm = frontmatter(readFileSync(join(dest, 'SKILL.md'), 'utf8'));
   if (!fm) return [`${name}: SKILL.md has no frontmatter`];
+  for (const k of Object.keys(fm)) if (!SPEC_FIELDS.has(k)) problems.push(`${name}: frontmatter field "${k}" is not in the Agent Skills spec`);
   if (fm.name !== name) problems.push(`${name}: frontmatter name "${fm.name}" must match folder`);
   if (!NAME_RE.test(fm.name ?? '') || fm.name.length > 64) problems.push(`${name}: name must be lowercase-hyphen, ≤ 64 chars`);
   if (!fm.description) problems.push(`${name}: missing description`);

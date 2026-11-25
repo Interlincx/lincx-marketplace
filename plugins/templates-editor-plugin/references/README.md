@@ -2,12 +2,14 @@
 
 This directory is the **single source of truth** the `editing-lincx-templates` skill consults before authoring any HTML/CSS. An LLM working on a Lincx template must read these docs BEFORE proposing changes.
 
-## Read order (LLM: do this every session)
+## What to read
 
-1. **`CHECKLIST.md`** — the deterministic production checklist. Every item is a MUST unless marked OPTIONAL. This is the spine of any from-scratch or adjust session.
-2. **`patterns.md`** — copy-paste-ready snippets for common patterns (wrapper + ads loop, multi-CTA, rating block, lazy-load, disclaimer footer, etc.). Indexed by user intent ("Build a listicle", "Add ratings", …).
-3. **`anti-patterns.md`** — things that MUST NOT appear in generated templates, ordered by severity (production-breaking → code smell). Read through once per session; re-check the matching entry when you're about to do something that *could* be an anti-pattern.
-4. **The most relevant `patterns/example-N/`** directory — real production templates with a brief `notes.md` calling out what's distinctive. Pick by template type:
+The `editing-lincx-templates` skill decides how much of this directory a change needs ("Before proposing any template HTML or CSS"); follow it, not this list. For anything beyond a trivial change that is: `CHECKLIST.md` in full, the one example picked from the table below, only the matching section(s) of `patterns.md`, and the 🔴 section of `anti-patterns.md` plus the matching entry before anything that *could* be an anti-pattern.
+
+- **`CHECKLIST.md`** — the deterministic production checklist. Every item is a MUST unless marked OPTIONAL.
+- **`patterns.md`** — copy-paste-ready snippets for common patterns (wrapper + ads loop, multi-CTA, rating block, lazy-load, disclaimer footer, etc.), indexed by user intent ("Build a listicle", "Add ratings", …).
+- **`anti-patterns.md`** — things that MUST NOT appear in generated templates, ordered by severity (production-breaking → code smell).
+- **`patterns/example-N/`** — real production templates with a brief `notes.md` calling out what's distinctive. Pick one by template type:
 
    | Brief… | Read… |
    |---|---|
@@ -18,7 +20,7 @@ This directory is the **single source of truth** the `editing-lincx-templates` s
    | Sticky bottom bar | `example-5` |
    | Simple CTA-list block | `example-8` |
 
-5. **`rendering-convention.md`** — prose reference for the Mustache conventions and the `data-content` / `data-show` CSS show-hide pattern. `CHECKLIST.md` §3 and §5 give the terse version; read this when you need the full explanation or are debugging a substitution edge case.
+- **`rendering-convention.md`** — prose reference for the Mustache conventions and the `data-content` / `data-show` CSS show-hide pattern. `CHECKLIST.md` §3 and §5 give the terse version; read this when you need the full explanation or are debugging a substitution edge case.
 
 ## When is it OK to deviate from the references?
 
