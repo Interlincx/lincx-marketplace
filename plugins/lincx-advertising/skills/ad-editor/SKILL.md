@@ -66,18 +66,15 @@ Before building any `params` / `exceptParams` edit, read `${CLAUDE_PLUGIN_ROOT}/
 - **"could not read the network's event keys"** or **"could not read the network's zones"**: the edit couldn't be checked, so nothing was written. Say so and retry once the user agrees.
 - **A zone refused** (`params.zoneId` / `exceptParams.zoneId`: another CAG, archived, not in the network, or one the ad group can't reach — "not in ad group … zone whitelist", "in ad group …'s blacklist"): report each one. A zone the group can't reach is added to the group first (`ad-group-editor` skill). Don't swap in other zones without asking.
 - **"Sum of ads traffic allocations within AdGroup should be equal or lower than 100%"** (update only — `create_ad` never sends an allocation): the edited ad is enabled and has its own `minTrafficAllocation`, and with the group's other enabled ads the total would go over 100%. Report it; allocations are changed in the Lincx UI.
-- **"belongs to network …" / "is not in network …" / "is archived" / "not found"** (the ad, its group or the creative): report it. Don't swap in another entity without asking.
-- **Forbidden**: the user can't write ads in this ad group or network. Say so; don't retry.
-- **"Nothing to change"**: the ad already holds those values. Say so; no write happened.
+- **Any other refusal** — **"Nothing to change"**, **"belongs to network …" / "is not in network …" / "is archived" / "not found"**, **Forbidden**: nothing was written. Report it as the tool worded it. Don't retry, and don't swap in another ad, group or creative without asking.
 
 ## What you never do
 
-- Write without explicit confirmation in the user's most recent message.
-- Retry a create or an edit before re-reading what landed.
+Beyond the checklists above:
+
 - Invent, round or reuse a price the user didn't give for this ad.
 - Create or switch on an ad without saying where it will serve.
 - Pass `allowNewKeys` without a confirmed source for the key (the tag or page, or a zone default).
 - Build a `set` from memory, from an older read, or from an elided list.
 - Offer to change what the tools can't: moving an ad to another ad group, cpmOverride, boost, limits, postback pixels, test creatives, traffic allocation, archive. Point the user to the Lincx UI.
 - Bundle several writes, or several ads, into one confirmation.
-- Pick a network for the user.
