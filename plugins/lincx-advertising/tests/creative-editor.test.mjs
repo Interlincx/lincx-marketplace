@@ -66,3 +66,47 @@ test('the new tool results are mapped', () => {
   const results = section('## Reading the result', '## What you never do');
   for (const text of ['changed since it was read', "doesn't pass `{{clickId}}`"]) assert.ok(results.includes(text), text);
 });
+
+test('a field the CAG lacks is named per the CAG fields reference', () => {
+  const holds = section('## What a creative holds', '## Create checklist');
+  assert.match(holds, /\$\{CLAUDE_PLUGIN_ROOT\}\/references\/cag-fields\.md/);
+  assert.match(holds, /never rename an existing field/);
+});
+
+test('cag-fields reference: reuse the network\'s names before the conventions, never rename', () => {
+  const ref = readFileSync(resolve(here, '..', 'references', 'cag-fields.md'), 'utf8');
+  const reuse = ref.indexOf('## 1. Reuse a name the network already has');
+  const fresh = ref.indexOf('## 2. A name nothing on the network has yet');
+  assert.ok(reuse > -1 && fresh > reuse, 'reuse comes before the conventions');
+  assert.ok(ref.indexOf("list_creative_asset_groups({ network_id, fields: ['fields.properties'] })") > reuse, 'reads the network first');
+  assert.match(ref, /\*\*Never rename an existing field\.\*\*/);
+  assert.match(ref, /Not yet a sweep of production networks/, 'says what the names table is built from');
+});
+
+test('cag-fields reference: a template\'s name wins, and a name taken on the target CAG is not reused', () => {
+  const ref = readFileSync(resolve(here, '..', 'references', 'cag-fields.md'), 'utf8');
+  const reuse = ref.slice(ref.indexOf('## 1.'), ref.indexOf('## 2.'));
+  assert.match(reuse, /use the exact name the template renders/);
+  assert.ok(reuse.indexOf('A template already decides it') < reuse.indexOf('list_creative_asset_groups'), 'template rule before the network sweep');
+  assert.match(reuse, /target CAG's own `fields\.properties`/);
+  assert.match(reuse, /a name it already uses is taken/);
+});
+
+test('cag-fields reference: names come from fields.properties, not fieldsOrder alone', () => {
+  const ref = readFileSync(resolve(here, '..', 'references', 'cag-fields.md'), 'utf8');
+  assert.doesNotMatch(ref, /fields: \['fieldsOrder'\]/);
+  assert.match(ref, /never take the names from it alone/);
+});
+
+test('a CAG change is separate, not refused as impossible', () => {
+  const holds = section('## What a creative holds', '## Create checklist');
+  assert.match(holds, /That is a separate CAG change/);
+  assert.doesNotMatch(holds, /in the Lincx UI; this skill doesn't change CAGs/);
+  assert.doesNotMatch(section('## What you never do'), /what the tools can't: the CAG/);
+});
+
+test('cag-fields reference: the rename effect and the serve-time names are spelled out', () => {
+  const ref = readFileSync(resolve(here, '..', 'references', 'cag-fields.md'), 'utf8');
+  assert.match(ref, /fails its next save \("must NOT have additional properties"\)/);
+  for (const name of ['adId', 'adGroupId', 'clickId', 'adverseClickId', 'properties', 'zoneId', 'templateId', '_index', 'href', 'forced', 'disallowedPositions', 'groupOffer']) assert.ok(ref.includes(`\`${name}\``), name);
+});
