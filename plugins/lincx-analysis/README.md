@@ -32,6 +32,7 @@ What that buys:
 
 | Skill | Covers |
 |---|---|
+| `zone-tier-review` | Read-only check that a zone tiers as intended: the template's `tieringEnabled` and `beforeLoad` hook, each served creative's tier (`groupOverrides`, else `groupOffer`), ad groups mixing tiers, forced ads on blocked positions, and `tierValidation` report rows. Names the editor skill and exact change for each finding. `references/how-tiering-runs.md` is the short version of how tiering runs. |
 | `lincx-zone-tiering` | Both analysis types — `offerTiering` (which creatives belong in which tier) and `rankedOfferOptimization` (which offer belongs in which rank slot). |
 
 ## Command

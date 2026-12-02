@@ -24,7 +24,7 @@
     {
       "name": "lincx-analysis",
       "source": "./plugins/lincx-analysis",
-      "description": "Zone tier analysis — the platform computes the tiers, Claude writes the narrative"
+      "description": "Zone tiering — tier analysis narrative, plus a read-only review of whether a zone tiers as intended and what to change"
     },
     {
       "name": "lincx-advertising",

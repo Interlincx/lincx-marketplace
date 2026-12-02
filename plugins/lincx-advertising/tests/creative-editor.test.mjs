@@ -122,3 +122,28 @@ test('cag-fields reference: the main image stays `src` — lincx-core\'s built-i
   assert.ok(media.indexOf('Exception') < media.indexOf('not a bare `src`'), 'exception before the bare-src rule');
   assert.doesNotMatch(ref, /`image_url` is for a network that has no image field yet/);
 });
+
+test('tier: read, count ads, check override zones, then confirmation; the list is sent whole', () => {
+  const tier = section('## Tier checklist', '## Reading the result');
+  const at = (s) => tier.indexOf(s);
+  assert.ok(at('get_creative`') > -1, 'reads the creative');
+  assert.ok(at('Count the ads') > at('get_creative`'), 'counts the ads');
+  assert.ok(at('get_zone') > at('Count the ads'), 'checks each override zone');
+  assert.ok(at('explicit confirmation') > at('get_zone'), 'confirmation after the reads');
+  assert.match(tier, /`groupOverrides` is sent \*\*whole\*\*/);
+  assert.match(section('## What you never do'), /Send a partial `groupOverrides` list/);
+  assert.doesNotMatch(section('## What you never do'), /group offers/);
+});
+
+test('tier: overrides held to the UI rules; nesting only warns', () => {
+  const tier = section('## Tier checklist', '## Reading the result');
+  assert.match(tier, /one entry per zone/);
+  assert.match(tier, /a zone with no CAG fails this/);
+  assert.match(tier, /still counts the creative in its tier/);
+  assert.doesNotMatch(tier, /counted as default/);
+});
+
+test('a refused override zone is "not on the creative\'s CAG", which covers a zone with no CAG', () => {
+  assert.match(section('## Reading the result'), /isn't on the creative's CAG, so the tool refuses the entry/);
+  assert.doesNotMatch(skill, /never serves this creative/);
+});

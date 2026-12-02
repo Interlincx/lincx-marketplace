@@ -1,11 +1,11 @@
 ---
 name: creative-editor
-description: Use when the user asks to create a Lincx creative (the content an ad renders — headline, image, click URL and the other fields its creative asset group defines), or to rename one, change its click URL or edit its field values.
+description: Use when the user asks to create a Lincx creative (the content an ad renders — headline, image, click URL and the other fields its creative asset group defines), or to rename one, change its click URL, edit its field values or change its tier (groupOffer / groupOverrides).
 ---
 
 # Lincx — Creative editor
 
-`create_creative` adds a creative for an advertiser on a creative asset group (CAG). `update_creative` edits its name, click URL or field values, and **the edit goes live immediately on every ad that uses the creative**, in every zone they serve — there is no draft step. Neither tool is undone by retrying, so no write happens until the reads below are done and the user has confirmed.
+`create_creative` adds a creative for an advertiser on a creative asset group (CAG). `update_creative` edits its name, click URL, field values or tier, and **the edit goes live immediately on every ad that uses the creative**, in every zone they serve — there is no draft step. Neither tool is undone by retrying, so no write happens until the reads below are done and the user has confirmed.
 
 If `create_creative` or `update_creative` is not in your tool list, say the Lincx MCP doesn't offer it yet and stop. Never fall back to another tool.
 
@@ -45,9 +45,23 @@ Every MCP business tool requires `network_id`. There is no active network, and `
 5. **On the confirming turn, re-read** with `get_creative` before writing. If anything you proposed to change differs from that read, show the difference and confirm again — never overwrite an edit made since the proposal.
 6. **After the write**, report `changed` and the ad count from step 2, and repeat any WARNING the result carries.
 
+## Tier checklist — a hard gate, in order
+
+A creative's tier is `groupOffer` (`premium` / `standard` / `starter`, on every zone) and `groupOverrides` (`'zoneId:tier'` per zone; tier also `default`, which takes the creative out of tiering on that zone). A zone's override wins over `groupOffer`. A tier only changes placement on zones whose template has tiering on and whose hook groups that tier. The `zone-tier-review` skill (lincx-analysis) explains the rules and finds what to change.
+
+If `update_creative` in your tool list doesn't take `groupOffer` / `groupOverrides`, say the Lincx MCP doesn't offer tier edits yet and point to the Lincx UI.
+
+1. **Read the creative** with `get_creative`: its current `groupOffer`, `groupOverrides` and `creativeAssetGroupId`.
+2. **Count the ads**, as in the update checklist step 2.
+3. **Name the zones it changes.** A `groupOffer` change moves the creative on every tiered zone of its CAG that has no override for it. For each zone in a new `groupOverrides` entry, read it with `get_zone` and check its `creativeAssetGroupId` is the creative's; the tool refuses a zone that isn't on the creative's CAG (another CAG or none). Hold the whole list to the UI's rules too, or the creative can't be saved in the UI afterwards: each entry `zoneId:tier` (6-character lowercase zone id; `premium`, `standard`, `starter` or `default`), one entry per zone, and every zone on the creative's CAG (a zone with no CAG fails this, though it can serve the creative). `groupOffer` is `premium`, `standard`, `starter`, or `null`.
+4. **Show current → proposed.** `groupOverrides` is sent **whole**: it replaces the stored list, so carry over every entry the user isn't changing, one entry per zone. `null` clears `groupOffer`; `null` or `[]` clears the list.
+5. **Mention a nesting break** you can see: on a zone, `standard` with no `premium` creative, or `starter` with no `standard`. The tier analysis warns about it but still counts the creative in its tier; serving ignores it.
+6. **Get explicit confirmation**, re-read on the confirming turn, write, and report `changed`, as in the update checklist steps 4 to 6.
+
 ## Reading the result
 
 - **"MAY have been created/applied"** or **"most likely applied"** (a timeout, a 5xx, a 2xx with no body): the write may have landed. Re-read (`list_creatives` with `advertiserId` for a create, `get_creative` for an edit) before anything else. Never retry blind — a create retry makes a duplicate.
+- **"zone … is on creative asset group …"**: that zone isn't on the creative's CAG, so the tool refuses the entry. Drop it, or pick a zone on the creative's CAG.
 - **"field problem(s)"**: each line names the field and what's wrong (not a field of the CAG, wrong type, required). Fix those with the user and confirm again; don't guess a replacement value.
 - **"url must be an http(s) URL"**: the click URL isn't a web address. Ask for the right one.
 - **"url has an unbalanced {{macro}}"**: a `{{` without its `}}` (or the reverse). Show the URL and ask the user to fix it.
@@ -65,6 +79,7 @@ Every MCP business tool requires `network_id`. There is no active network, and `
 - Make up ad copy, a click URL or an image URL the user didn't give.
 - Edit a creative without saying how many ads show it.
 - Change the CAG from this skill: a field it lacks is a separate CAG change (above).
-- Offer to change what the tools can't: the advertiser, remote feeds, group offers, delta-based pricing, file uploads, archive. Point the user to the Lincx UI.
+- Offer to change what the tools can't: the advertiser, remote feeds, delta-based pricing, file uploads, archive. Point the user to the Lincx UI.
+- Send a partial `groupOverrides` list: it replaces the stored one, so a missing entry is deleted.
 - Bundle several writes, or several creatives, into one confirmation.
 - Pick a network for the user.

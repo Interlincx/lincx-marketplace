@@ -1,7 +1,7 @@
 {
   "name": "lincx-advertising",
   "description": "Advertising-side edits over the Lincx MCP: create and update advertisers, campaigns, ad groups, ads and creatives, each behind reads, a current → proposed diff and explicit confirmation.",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "author": {
     "name": "Lincx"
   }
