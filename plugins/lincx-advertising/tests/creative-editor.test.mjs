@@ -69,6 +69,7 @@ test('the new tool results are mapped', () => {
 
 test('a field the CAG lacks is named per the CAG fields reference', () => {
   const holds = section('## What a creative holds', '## Create checklist');
+  assert.match(holds, /lincx-core itself allows a rename or removal only while no creative uses the CAG/);
   assert.match(holds, /\$\{CLAUDE_PLUGIN_ROOT\}\/references\/cag-fields\.md/);
   assert.match(holds, /never rename an existing field/);
 });
@@ -107,6 +108,17 @@ test('a CAG change is separate, not refused as impossible', () => {
 
 test('cag-fields reference: the rename effect and the serve-time names are spelled out', () => {
   const ref = readFileSync(resolve(here, '..', 'references', 'cag-fields.md'), 'utf8');
-  assert.match(ref, /fails its next save \("must NOT have additional properties"\)/);
+  assert.match(ref, /refuses any CAG change other than adding fields .* while any creative uses the CAG/);
+  assert.match(ref, /With no creatives on it the rename goes through/);
+  assert.doesNotMatch(ref, /must NOT have additional properties/);
   for (const name of ['adId', 'adGroupId', 'clickId', 'adverseClickId', 'properties', 'zoneId', 'templateId', '_index', 'href', 'forced', 'disallowedPositions', 'groupOffer']) assert.ok(ref.includes(`\`${name}\``), name);
+});
+
+test('cag-fields reference: the main image stays `src` — lincx-core\'s built-in templates render {{ src }}', () => {
+  const ref = readFileSync(resolve(here, '..', 'references', 'cag-fields.md'), 'utf8');
+  const media = ref.split('\n').find((l) => l.startsWith('- **Media named by type:**'));
+  assert.match(media, /\*\*Exception: the main image is `src`\.\*\*/);
+  assert.match(media, /server\/ad-renderer\/modes\/templates/);
+  assert.ok(media.indexOf('Exception') < media.indexOf('not a bare `src`'), 'exception before the bare-src rule');
+  assert.doesNotMatch(ref, /`image_url` is for a network that has no image field yet/);
 });

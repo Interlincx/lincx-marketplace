@@ -11,7 +11,7 @@ Otherwise:
 1. Read the network's CAGs: `list_creative_asset_groups({ network_id, fields: ['fields.properties'] })`, paging until `next_offset` is null. A CAG's field names are the keys of `fields.properties` (each with its type). `fieldsOrder` is only the display order and can leave fields out, so never take the names from it alone.
 2. Read the target CAG's own `fields.properties` first (`get_creative_asset_group`): a name it already uses is taken, whatever it means there. If a field elsewhere on the network means the same thing (same content, same type) and its name is free on the target, **use its exact spelling**, even when it breaks the conventions below (`src`, `videoSrc`). Templates and creatives move between CAGs more easily when the names match.
 3. Watch for near-duplicates before adding a name: `listicle_headline` next to `listical_headline`, or `bullets`, `bullet_points` and `bullet_points_text` for the same list. Pick the one already in use on the network and name the others in the proposal.
-4. **Never rename an existing field.** Templates (`{{field}}`) and creatives (`fields.<name>`) bind by name, and every CAG is saved with `additionalProperties: false`. After a rename each creative keeps its value under the old name, every template renders the field empty, and each of those creatives fails its next save ("must NOT have additional properties") until the old field is removed. The Lincx MCP's CAG update only adds fields. A rename is a migration for the Lincx team, not an edit.
+4. **Never rename an existing field.** Templates (`{{field}}`) and creatives (`fields.<name>`) bind by name, and lincx-core refuses any CAG change other than adding fields (a rename, a removal, a type change) while any creative uses the CAG, archived ones included ("CreativeAssetGroup linked to creatives: …"). With no creatives on it the rename goes through, but every template that renders the old name shows that field blank on the creatives made afterwards. The Lincx MCP's CAG update only adds fields. A rename is a migration for the Lincx team, not an edit.
 
 ## 2. A name nothing on the network has yet
 
@@ -19,7 +19,7 @@ Only when step 1 finds no field that means the same thing, or its name is taken 
 
 - **snake_case, lowercase:** `offer_headline`, not `offerHeadline` or `OfferHeadline`.
 - **Role prefix where it helps:** `offer_*` for offer copy (`offer_headline`, `offer_text`, `offer_tag`, `offer_deal`), `cta_*` for the button and its neighbours (`cta_text`, `cta_subtext`, `cta_phone`, `cta_list`).
-- **Media named by type:** `image_url`, `video_url`, and a role in front when there are several (`logo_image_url`, `author_image_url`). Not a bare `src`, which says nothing next to a video field.
+- **Media named by type:** `image_url`, `video_url`, and a role in front when there are several (`logo_image_url`, `author_image_url`). **Exception: the main image is `src`.** lincx-core's built-in templates (`server/ad-renderer/modes/templates`: native, nativeV2, credit, creditV2, horiz, basic) render the image as `{{ src }}`, and Lincx serves one of them when no template is chosen, so a CAG whose only image is `image_url` shows a blank image there. Other images take `<role>_image_url`, not a bare `src`, which says nothing next to a video field.
 - **Lists plural:** `bullets`, `cta_list` (type `array`, `items.type` set).
 - **Say what the value is:** `offer_deal` for a price or deal line, `rating_score` for a number, `rating_stars` for a star count.
 - **No field for what the ad already carries:** the click URL is the creative's own `url` (templates render it as `{{href}}`), so don't add a CAG field for it. Never use a name Lincx sets on each ad at serve time: a CAG field with that name never reaches the template. They are `adId`, `adGroupId`, `clickId`, `adverseClickId`, `properties`, `zoneId`, `templateId`, `_index` and `href`. The Lincx UI also refuses `forced`, `disallowedPositions` and `groupOffer` (the MCP refuses `groupOffer` too). `ads` is the template's list of ads, so leave it out as well.
@@ -40,4 +40,4 @@ Not yet a sweep of production networks: the account this was written from reache
 | Rating | `rating_score` (3), `rating_stars` (3) |
 | Other | `banner` (3, boolean), `promo` (3), `author_name` (3), `offer_tag` (1), `offer_deal` (1), `price` (1), `offer_disclaimer` (1) |
 
-`src` is the most common image name today (6, against 4 for `image`), so on a network that already uses it, step 1 keeps it. `image_url` is for a network that has no image field yet.
+`src` is the most common image name today (6, against 4 for `image`), so on a network that already uses it, step 1 keeps it. A network with no image field yet still names its main image `src` (the exception above), not `image_url`.
