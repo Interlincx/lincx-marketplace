@@ -16,7 +16,7 @@ Do not create a CAG by default. CAGs are reusable schemas shared by many templat
 
 1. List and read the CAGs on the target network. Check which CAG similar templates use.
 2. Map each variable part to an existing field. Reuse the CAG if it covers the required fields; use `{{#field}}` / `{{^field}}` fallbacks for optional ones.
-3. If an essential field is missing, or the data model truly differs, ask before extending or creating a CAG (every template and zone using it is affected).
+3. If an essential field is missing, or the data model truly differs, propose the new field names per `${CLAUDE_PLUGIN_ROOT}/references/cag-fields.md` (reuse a name the network already has; never rename an existing field), then ask before extending or creating a CAG (every template and zone using it is affected).
 4. Report which CAG was reused and what was mapped or missing.
 
 ## 3. Author

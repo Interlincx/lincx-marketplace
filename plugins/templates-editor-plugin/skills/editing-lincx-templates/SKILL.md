@@ -33,6 +33,7 @@ Then:
 - **Only deviate structurally** when the request isn't covered by any pattern, or is trivially simple.
 - When deviating, state in one sentence which pattern/example the work is closest to and why you're not following it exactly.
 - Never invent field names, never use a field the CAG doesn't define, never skip `data-lincx-cta`, never drop legal disclosure blocks.
+- When the user asks to add a field to a CAG or to create one, name the fields per `${CLAUDE_PLUGIN_ROOT}/references/cag-fields.md`: reuse a name the network already has, and never rename an existing field.
 
 ## Session state
 
