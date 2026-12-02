@@ -1,7 +1,7 @@
 {
   "name": "lincx-analysis",
-  "description": "Zone tier analysis over the Lincx MCP — the platform computes the tiers deterministically, Claude writes the narrative.",
-  "version": "0.3.0",
+  "description": "Zone tiering over the Lincx MCP — tier analysis (the platform computes the tiers, Claude writes the narrative) and a read-only review of whether a zone tiers as intended.",
+  "version": "0.4.0",
   "author": {
     "name": "Lincx"
   }

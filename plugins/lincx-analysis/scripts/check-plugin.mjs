@@ -22,12 +22,14 @@ if (existsSync(manifestPath)) {
 // expected skills (auto-discovered by Claude Code, but we sanity-check presence)
 for (const skill of [
   'skills/lincx-zone-tiering/SKILL.md',
+  'skills/zone-tier-review/SKILL.md',
 ]) check(existsSync(join(pluginRoot, skill)), `missing skill: ${skill}`);
 
 // expected references — the skill loads these by relative path at runtime
 for (const ref of [
   'skills/lincx-zone-tiering/references/tiering-rules.md',
   'skills/lincx-zone-tiering/references/output-template.md',
+  'skills/zone-tier-review/references/how-tiering-runs.md',
 ]) check(existsSync(join(pluginRoot, ref)), `missing reference: ${ref}`);
 
 if (errors.length) {
