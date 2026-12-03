@@ -13,7 +13,8 @@ report on it.
 ## The split
 
 The Lincx platform already runs a deterministic tiering engine: aggregation,
-reliability-weighted CPM, waterfall rank collapse, percentile tier banding. It also has
+reliability-weighted CPM, waterfall rank collapse, then either the zone's configured
+tiers (Mode B) or a recommended rank-slot banding (Mode A). It also has
 a server-side Gemini pass that writes narrative on top — but that pass can't change a
 single number, because the engine overwrites every metric the model emits.
 
@@ -26,7 +27,7 @@ What that buys:
 - **No second LLM bill.** One analysis, one model — the one you're already talking to.
 - **The prompt is a markdown file.** Tiering rules change; edit the reference, reload the
   plugin. No server deploy.
-- **The MCP stays dumb.** Three thin tools, no prompt logic, usable by any client.
+- **The MCP stays dumb.** Two thin tools (`list_analyses`, `get_analysis`), no prompt logic, usable by any client.
 
 ## Skill
 

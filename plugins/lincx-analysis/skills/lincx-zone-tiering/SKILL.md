@@ -63,7 +63,15 @@ stop — never present a report built from a different zone or a different windo
    the id back and offer to check again in a minute rather than looping.
 
 5. **Parse.** The tool returns a one-line header, a blank line, then compact JSON.
-   Parse everything after the first blank line.
+   Parse everything after the first blank line. Then decide which shape you have (see
+   *What the payload contains*): `output.json.segments` present → segmented; otherwise
+   `output.json.mode` is `'B'` (tiers) or `'A'` (rank slots).
+
+   **The mode the engine ran can differ from the one requested.** An `offerTiering`
+   request whose window carried no named tiers runs as `rankedOfferOptimization`:
+   `input.effectiveMode` (or a segment's `effectiveMode`) is `'rankedOfferOptimization'`
+   and `input.modeSelectionReason` says why. Render what actually ran, and say in the
+   headline that the zone had no configured tiers in the window.
 
 6. **Write the report** per `references/output-template.md`.
 
@@ -74,25 +82,47 @@ stop — never present a report built from a different zone or a different windo
 
 ## What the payload contains
 
-`output.json` — the verdict:
-- `structural_context` — zone, date range, `dataset_confidence`, `overall_zone_health`, `rpzl_trend_summary`
-- `tier_grouping` — `recommended_tier_count`, the active tiers
-- `tier_tables` — `TIER_1` / `TIER_2A` / `TIER_2B` / `TIER_3`, each row `{ rank, adGroupId, adId, creativeId, localTier, ctr, cpm, impressions, revenue, days_at_rank }`
-- `risk_flags` — `RPZL_THIN_TIER1`, `DATASET_LOW_CONFIDENCE`, `RPZL_CONCENTRATION`, `RANK_TIER_MISMATCH`
+**Mode B** — `offerTiering` over the tiers configured on the zone's creatives
+(`output.json.mode: 'B'`). `output.json` is an envelope:
+- top level — `tieringState`, `confidence`, `rpzlRisk`, `rpzlConcentration`, `notes`,
+  `disclosures`, `nonMonetizingCreatives`, `defaultTierCreatives`
+- `payload.structural_context` — zone, date range, `dataset_confidence`,
+  `overall_zone_health`, `rpzl_trend_summary`
+- `payload.tier_grouping` — `recommended_tier_count`, the active tiers, `tier_rationale`
+- `payload.tier_tables` — keyed `premium` / `standard` / `starter`, each row
+  `{ rank, adGroupId, adId, creativeId, tier_label, configuredTierNow, localTier, ctr, cpm, impressions, days_at_rank, era_history? }`
+- `payload.risk_flags` — `RPZL_THIN_PREMIUM`, `DATASET_LOW_CONFIDENCE`,
+  `RPZL_CONCENTRATION`, `RANK_TIER_MISMATCH`
+- `payload.tiers` (earned bands `tier1` / `tier2A` / `tier2B` / `tier3`), `payload.scores`,
+  `payload.localTier`, `payload.movementCandidates`
 
-`input.tieringContext` — the scoring detail behind the verdict: per-creative `tierScore`,
-`revenueShare`, `isStable`, slot metrics, `localTiers` + `localTierDiagnostics`,
-`rankDistribution`, `datasetConfidence`.
+`input.tieringContext` — the scoring detail behind it: per-creative `tierScore`,
+`revenueShare`, `isStable`, `assignedTier`, slot metrics, `localTiers` +
+`localTierDiagnostics`, `rankDistribution`, `datasetConfidence`.
 
-For `rankedOfferOptimization` the shape differs: `output.json` carries `rank_allocation`
-(one row per slot with `status`, `tier`, `creative`), `offer_ranking_metrics`,
-`unassigned`, `non_monetizing_diagnostics`, and a `tier_grouping` whose tiers map to the
-config keys `premium` / `standard` / `starter` plus an implicit default. Render slot-by-slot
-rather than tier-by-tier, and quote the `group_key` — it drops straight into zone config.
+**Mode A** — `rankedOfferOptimization`, or the `offerTiering` fallback above
+(`output.json.mode: 'A'`). There are no tier tables. The envelope carries `allocation`
+(one monetizing creative per rank: `rank`, `creativeId`, `adGroupId`, `adId`,
+`cpmSignal`, `cpmIndex`, `daysAtRank`, `standing`), `bands`, `configRecommendation`
+(creativeId → `premium` / `standard` / `starter` — the proposed effective tier on this
+zone, not a field edit; `creative-editor` picks `groupOffer` vs a `groupOverrides` entry), `recommendedTierCount`, and `payload` with `structural_context`,
+`tier_grouping` (tiers keyed by `tier_label`), `rank_allocation` (one row per slot with
+`status`, `tier`, `creative`), `unassigned`, `non_monetizing_diagnostics`,
+`offer_ranking_metrics` and `risk_flags` (`RPZL_THIN_PREMIUM`, `RPZL_CONCENTRATION`,
+`DATASET_LOW_CONFIDENCE`, `PREMIUM_NO_CONFIRMED_ANCHOR`, `MULTIPLE_OFFERS_IN_RANK`,
+`DUPLICATE_OFFER`, `UNFILLED_SLOT`, `UNOBSERVED_SLOT`, `STRUCTURAL_MISCLASSIFICATION`).
+Render slot by slot rather than tier by tier, and quote each tier by its `tier_label`.
+`input.rankedOfferOptimizationContext` holds the scoring detail.
+
+**Segmented zone** — `output.json` is `{ segments: [...] }`, one entry per segment:
+`segmentId`, `name`, `report_only: true|false`, `status`, `effectiveMode`, plus that segment's Mode A
+or Mode B envelope. `input.sections[]` holds each segment's input. Report each segment
+on its own; a segment with `report_only: true` carries `zone_metrics` and `creatives` only, so show
+its metrics and say it has no recommendation (its `report_only_reason: …` says why).
 
 ### The empty fields are empty on purpose
 
-On a `noLLM` run — the default — `output.json` ships with:
+On a `noLLM` run — the default — a Mode B `output.json.payload` ships with:
 
 - `tier_grouping.tier_rationale`: `""`
 - every `tier_tables` row's `justification`: `{}` and `confidence`: `""`
@@ -122,9 +152,14 @@ Every MCP business tool requires `network_id`. There is no active network, and `
   suggest a shorter date range for the input breakdown.
 - On `"Error: Not authenticated…"` surface it and ask the user to run `auth_login`; do
   not retry, do not run it for them.
+- If `list_analyses` / `get_analysis` are not available at all, the connected MCP server
+  predates lincx-mcp#214 and still shows them to its internal users only.
 - On a **403 / Forbidden** from `list_analyses` / `get_analysis`: analysis access is
   gated by a separate email allowlist upstream, independent of network permissions. Say
   that plainly rather than sending the user to check their network.
 - On `status: "failed"`, report `error.name` and `error.message` verbatim. Common ones:
   `NotFoundError` (no event data for that zone/range), `ValidationError` (data quality
-  gate), `TokenLimitExceededError` (only on non-`noLLM` runs).
+  gate), `TokenLimitExceededError` (only on non-`noLLM` runs). Older MCP servers return a
+  failed job as `Error: Unprocessable request (422 — the API rejected the parameters) —
+  {…}`: from `get_analysis` that is a failed job, not bad arguments. Report the `message`
+  in the JSON after the dash, and do not retry with other arguments.
