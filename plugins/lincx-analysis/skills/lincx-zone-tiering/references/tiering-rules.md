@@ -11,8 +11,10 @@ Read them before writing. Every one of them is a way to be confidently wrong.
 
 **Tier assignments are precomputed. Do not re-cluster.**
 
-Every creative already carries an `assignedTier` and an `assignedRank`. They come from a
-deterministic pipeline, not from a model, and the API overwrites any tier a model tries
+Every creative already carries an `assignedTier` and an `assignedRank`. In Mode B the tier
+is the creative's configured tier as stamped on the window's events (`tierEffective`) —
+the engine reads it, it does not compute it. They come from a deterministic pipeline,
+not from a model, and the API overwrites any tier a model tries
 to emit. Your job is to explain the grouping, not to second-guess it. If a row looks
 misfiled, that is a *finding* — usually surfaced already as a `RANK_TIER_MISMATCH` risk
 flag — not a number to change.
@@ -39,8 +41,8 @@ The same applies to `LocalTier` (`Promotion-Eligible` / `Demotion-Candidate` /
 - **Evaluate performance relative to rank-level CPM baselines**, not against the zone
   average. Rank 1 and rank 7 are different markets; comparing a creative's raw CPM
   across them measures the slot, not the creative.
-- **Tier 1 should anchor the earliest monetizing ranks.** If it does not, flag it.
-- **Tier 3 must not appear in the first monetizing ranks.** If it does, flag it.
+- **Premium should anchor the earliest monetizing ranks.** If it does not, flag it.
+- **Starter must not appear in the first monetizing ranks.** If it does, flag it.
 - **Rank 0 with $0 revenue is the Hero/header structural slot**, not a failing placement.
 - `CONFIRMED` standing means `daysAtRank >= 7` over a dataset spanning `>= 14` days.
   Anything else is `DIRECTIONAL` — down-weighted, not excluded. Say which you are
@@ -61,8 +63,8 @@ The same applies to `LocalTier` (`Promotion-Eligible` / `Demotion-Candidate` /
 - **Non-monetizing creatives never belong in a tier table.** They are their own
   diagnostic list.
 - **Default-tier creatives are visibility-only diagnostics**, not formal tier actions.
-  When one is promotion-eligible, state that promotion requires a publisher
-  zone-tier-config change — it is not something the analysis alone enacts.
+  When one is promotion-eligible, state that promotion requires a creative tier edit
+  (`groupOffer` or a `groupOverrides` entry) — it is not something the analysis enacts.
 
 ## One deliberate reversal
 
@@ -76,10 +78,16 @@ the scoring when it clarifies a ranking:
 > each term min-max normalized across the zone's monetizing creatives.
 > `reliability = (impressions / maxImpressions) × (daysAtRank / maxDays)`.
 
-Tier cuts are percentile-based: `TIER_1` = stable creatives at or above p75 of stable
-scores; `TIER_2A` = unstable but with CPM ≥ p75 and score ≥ p60 of all; `TIER_2B` =
-stable, at or above p25; `TIER_3` = the rest. "Stable" means impressions ≥ p60 and
-clicks ≥ p50 among creatives with at least 30 impressions, some clicks and some revenue.
+`tierScore` orders creatives within a tier; it does not choose the tier. Mode B's tiers are
+the configured ones (`premium` / `standard` / `starter`; anything else is the default
+tier and lands in `defaultTierCreatives`). `payload.tiers` adds an earned band on top:
+premium → `tier1`; standard and stable → `tier2B`; standard, unstable, with revenue →
+`tier2A`; everything else → `tier3`. "Stable" means impressions ≥ p60 and clicks ≥ p50
+among creatives with at least 30 impressions, some clicks and some revenue.
+
+Mode A has no configured tiers to read: it allocates one creative per rank and bands
+the allocation into a *recommended* `premium` / `standard` / `starter` grouping
+(`configRecommendation`). Those are proposals, not the zone's current tiers.
 
 If you ever produce output for a publisher or advertiser rather than the internal team,
 reinstate the original rule and omit the formulas.
