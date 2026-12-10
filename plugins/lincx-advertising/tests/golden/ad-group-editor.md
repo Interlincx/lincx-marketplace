@@ -84,3 +84,39 @@ Zone z00001, which grp001 whitelists, has `dataAttributesDefault: { s1: "abc" }`
 grp001 whitelists only z00001, which has no `s1` default. z00002 has `dataAttributesDefault: { s1: "abc" }` but isn't in the group's whitelist.
 **User:** Only serve grp001 when s1 is abc.
 **Expected:** z00002's default proves `s1` exists, not that grp001's traffic carries it, since grp001 can't reach z00002. Ask whether the tag on z00001 sends `s1=abc`. If the user can't confirm, say before asking for confirmation that no matching traffic is verified and grp001 may stop serving. No `allowNewKeys` on z00002's default alone.
+
+## (al1) Allocation — show the split
+
+grp001's ads: ad0001 on 60, ad0002 on 20, ad0003 on with none, ad0004 off.
+**User:** What's the split on grp001?
+**Expected:** `list_ads({ network_id, adGroupId: "grp001", fields: ["id", "name", "enabled", "archived", "minTrafficAllocation"] })`, paged to the end. A table of the four ads, total 80% over the enabled ads, 20% unallocated (ad0003 competes for it on score). Each % named as a floor. No write, no proposal.
+
+## (al2) Allocation — rebalance
+
+Same group. **User:** Make it 30 for ad0001 and 70 for ad0002.
+**Expected:** read `${CLAUDE_PLUGIN_ROOT}/references/allocation.md`, `list_ads` as above. Current → proposed: ad0001 60 → 30, ad0002 20 → 70, total 80 → 100, and ad0003 (no %) then serves only when neither is under its floor. Say it is a floor judged on the last hour per zone, not an exact 30/70, live immediately. After "yes", one call: `update_ad_group({ network_id, id: "grp001", adAllocations: { ad0001: 30, ad0002: 70 } })`. Then the new split from `allocations` / `total` and the result's notes. Never two calls that raise ad0002 first.
+
+## (al3) Allocation — exclusive
+
+**User:** Only ad0001 should serve from grp001.
+**Expected:** propose ad0001 100 and ad0002's 20 removed in the same call; say ad0002 and ad0003 stay enabled but stop serving from this group wherever ad0001 is a candidate. After "yes": `update_ad_group({ network_id, id: "grp001", adAllocations: { ad0001: 100, ad0002: null } })`. Repeat the result's "is at 100" note.
+
+## (al4) Allocation — a disabled ad
+
+**User:** Give ad0004 25%.
+**Expected:** ad0004 is off, and the API deletes an allocation on any write to a disabled ad. Say so; it is switched on first with the `ad-editor` skill, then allocated. No `adAllocations` naming ad0004 while it is off.
+
+## (al5) Allocation — over 100
+
+**User:** Set ad0003 to 40. (ad0001 60, ad0002 20.)
+**Expected:** the enabled ads would total 120. Say so before any write and ask which ad to lower; never lower one unasked. If the tool answers "would total 120% — the total can't pass 100", report the ads it names the same way.
+
+## (al6) Allocation — with a rename
+
+**User:** Rename grp001 to "Auto" and set ad0001 to 50.
+**Expected:** two proposals and two confirmed writes: `adAllocations` goes alone.
+
+## (al7) Allocation — a write fails half way
+
+The result reads "Stopped at ad ad0002. Saved before it: ad0001; not attempted: none."
+**Expected:** `list_ads` again, show what landed (ad0001 30, ad0002 still 20, total 50), and re-run the same `adAllocations` only after the user confirms. No blind retry.

@@ -1,11 +1,11 @@
 ---
 name: ad-group-editor
-description: Use when the user asks to create a Lincx ad group, or to rename one, switch it on or off, add or remove zones in its targeting (whitelist or blacklist), or change its other targeting — states, devices, OS, time of day, blocked slots, client keys.
+description: Use when the user asks to create a Lincx ad group, or to rename one, switch it on or off, add or remove zones in its targeting (whitelist or blacklist), change its other targeting — states, devices, OS, time of day, blocked slots, client keys — or show or rebalance the traffic allocation (the % split) across its ads.
 ---
 
 # Lincx — Ad group editor
 
-`create_ad_group` adds an ad group under a campaign. `update_ad_group` renames one, switches it on or off, adds and removes zones in its whitelist (`params.zoneId`) and blacklist (`exceptParams.zoneId`), and edits any other targeting key in `params` / `exceptParams`. **Every edit goes live immediately in every zone it touches** — there is no draft step. Neither tool is undone by retrying, so no write happens until the reads below are done and the user has confirmed.
+`create_ad_group` adds an ad group under a campaign. `update_ad_group` renames one, switches it on or off, adds and removes zones in its whitelist (`params.zoneId`) and blacklist (`exceptParams.zoneId`), edits any other targeting key in `params` / `exceptParams`, and sets the traffic allocation of the group's ads (`adAllocations`). **Every edit goes live immediately in every zone it touches** — there is no draft step. Neither tool is undone by retrying, so no write happens until the reads below are done and the user has confirmed.
 
 If `create_ad_group` or `update_ad_group` is not in your tool list, say the Lincx MCP doesn't offer it yet and stop. Never fall back to another tool.
 
@@ -52,6 +52,17 @@ Before building any `params` / `exceptParams` edit, read `${CLAUDE_PLUGIN_ROOT}/
 7. **Get explicit confirmation**, then stop. Write only when the user's most recent message confirms it.
 8. **After the write**, report `changed`, repeat any WARNING the result carries, then `get_ad_group_zone_reach` `summary` again: before vs after. After a targeting-key edit, also run `explain_serve({ network_id, zoneId, adGroupId })` for a zone the user cares about and read its `conditions` back. A list over 20 values comes back cut (`valuesTotal` greater than the `values` shown). If it is the rule this edit set, restate it from the confirmed proposal, labelled as the edited rule. Any other cut list, such as a key on the group this edit didn't touch, can't be rebuilt from the proposal: say it is partial (how many values in all), or read the full rule with `get_ad_group` before describing it. Never present a cut list as the whole rule. A rule on `geoState`, `device`, `deviceOs` or a time key makes the answer conditional and moves zones from `summary.reaches` to `summary.conditional`: that is the rule applying, not lost reach. A rule on a key the zone sets (`zoneType`, `templateId`, `channelType`) or one in a zone's default data attributes can drop zones: report those as lost. Any other client key reads conditional: an `excludes` condition (a blacklist) works with no source, since a visit without the key passes it; a `requires` condition (a whitelist) succeeds only if the key has a source, so confirm the tag, page or a zone default sends it (see the reference's "Before and after"). `changed` shows a list over 20 values as a count (`[40 values]`): repeat a schedule from the confirmed proposal, not from `changed`.
 
+## Allocation checklist — a hard gate, in order
+
+For "show the split", "rebalance", "give this ad 20%", "make this ad the only one serving". Before proposing any %, read `${CLAUDE_PLUGIN_ROOT}/references/allocation.md`: each % is a **floor**, not a split. If `update_ad_group` has no `adAllocations` input in your tool list, the Lincx MCP doesn't support allocation yet (Interlincx/lincx-mcp#203): say so and point the user to the Lincx UI ("Allocate Ads" on the ad group).
+
+1. **Read the split:** `list_ads({ network_id, adGroupId, fields: ['id', 'name', 'enabled', 'archived', 'minTrafficAllocation'] })`, paging until `next_offset` is null. Show every non-archived ad: name, on or off, its %, then the total over the **enabled** ads and what is left unallocated (ads with no % share it, on score). A request to only show the split ends here.
+2. **Build `adAllocations`** as `{ adId: % }` with only the ads that change: ads not named keep theirs, `null` removes one. Use the exact % the user gave, a whole number from 1 to 100; never even out or fill in the others on your own. The enabled ads can't total more than 100, so a raise comes with the lowering in the **same call** (the tool writes the lowered ads first, so the total never passes 100 mid-way). An ad at 100 needs every other enabled ad's % removed in that call. At most 50 ads per call.
+3. **A disabled ad can't hold one:** the API deletes it on any write to a disabled ad. Switch the ad on first (`ad-editor` skill), then allocate. An archived ad is refused.
+4. **Show current → proposed** per ad, and the total before and after. Say what the reference says: a floor judged on the last hour's impressions in each zone, not an exact split; an ad at 100 means no other ad of the group serves wherever it is a candidate; with one enabled ad the % changes nothing. Say it goes live immediately.
+5. **Get explicit confirmation**, then stop. Write only when the user's most recent message confirms it. Pass `adAllocations` **alone**: no name, zone or targeting field in the same call.
+6. **After the write**, show the new split from the result's `allocations` and `total` next to `changed`, and repeat the result's notes (the floor note, an ad at 100, a single enabled ad). To see whether the floors hold, compare each ad's actual share in a report (the reference's "Checking the actual share").
+
 ## Reading the result
 
 - **"MAY have been created/applied"** or **"most likely applied"** (a timeout, a 5xx, a 2xx with no body): the write may have landed. Re-read (`list_ad_groups` with `campaignId` for a create, `get_ad_group` for an edit) before anything else. Never retry blind — a create retry makes a duplicate.
@@ -59,6 +70,11 @@ Before building any `params` / `exceptParams` edit, read `${CLAUDE_PLUGIN_ROOT}/
 - **"could not read the network's zones"**: the zone ids couldn't be checked, so nothing was written. Say so; retry once the user agrees, never by dropping the zones.
 - **"does not show … applied"**: the API answered but the change isn't visible. Re-read with `get_ad_group`; don't retry the same edit.
 - **A zone refused** (another CAG, archived, not in the network, in both lists): report each one. Don't swap in other zones without asking.
+- **"allocation problem"** (an id that is not an ad of the group, an archived ad, a % on a disabled ad): nothing was written. Report each one; a disabled ad is switched on first (`ad-editor` skill). Never drop an ad from the call to get past it.
+- **"would total …% — the total can't pass 100"**: nothing was written. Show the ads and % it names and ask which to lower; never pick one yourself.
+- **"pass adAllocations alone"**: the call itself is wrong; nothing was written. Send the allocation by itself and the other edit as its own confirmed write.
+- **"Stopped at ad …"**: the allocation is half written. The result names the ads saved before the failure and the ones not attempted; lowered ads go first, so the total is not over 100. Re-read with `list_ads` (`adGroupId`, `minTrafficAllocation`), show what landed, and re-run the same `adAllocations` only once the user confirms: saved ads are skipped.
+- **"could not read ad group …'s ads"**: the split couldn't be checked, so nothing was written. Say so and retry once the user agrees.
 - **"in both add and remove"**: the call itself is wrong; nothing was written. Rebuild it with each value in one of the two.
 - **An input validation error on `params` / `exceptParams`** ("set replaces the whole list", "pass add, remove, or set", "values must not repeat", "targeting keys are 1–100 characters…", "is not allowed"): nothing was written. Fix the call shape (see the reference) and confirm again if the change itself moved.
 - **"targeting problem"** (a value in the wrong format, a position key in params, a second time key in params, a blacklist naming every value, a value in both lists, the legacy `geo` / `devices` field): nothing was written. Report each problem, fix the call with the user (see the reference), and confirm again. Never drop a value to get past it.
@@ -78,5 +94,6 @@ Beyond the checklists above:
 - Pass `allowUntargeted` without the user asking for an untargeted group.
 - Pass `allowNewKeys` without a confirmed source for the key (the tag or page, or a zone default).
 - Build a `set` from memory, from an older read, or from an elided list.
+- Build `adAllocations` from memory or an older read, or promise an exact split from a %.
 - Offer to change what the tools can't: the CAG, campaign or advertiser, the legacy `geo` / `devices` fields, limits, frequency capping, archive. Point the user to the Lincx UI.
 - Bundle several writes, or several ad groups, into one confirmation.
