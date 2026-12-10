@@ -153,3 +153,25 @@ test('the 31-day event-key check applies only to ranges that reach the last 31 d
   assert.match(s, /requested range reaches into the last 31 days/);
   assert.match(s, /ends more than 31 days ago skips this check/);
 });
+
+test('share vs. floor: current floors, the zone in the filter, and a configured entry with no row', () => {
+  const src = readFileSync(join(pluginRoot, 'skills', 'lincx-creative-anomalies', 'SKILL.md'), 'utf8');
+  const mode = src.slice(src.indexOf('## Mode C'), src.indexOf('## Edge cases'));
+  assert.ok(mode.indexOf('list_ads(') > -1 && mode.indexOf('list_ads(') < mode.indexOf('report_query('), 'floors are read from config before the report');
+  assert.match(mode, /\*\*as they are now\*\*/);
+  assert.match(mode, /give no verdict against the floors/);
+  assert.match(mode, /add it to the same `filter` in both forms/);
+  assert.match(mode, /A configured entry with no row had no reported impressions/);
+  assert.match(mode, /with `groupsTruncated` set, a missing row proves nothing/);
+  assert.match(mode, /If the rows sum to zero/);
+  assert.match(mode, /Filter by `zoneId` when the set has it/);
+  assert.match(mode, /give no verdict for the one zone/);
+  assert.ok(mode.indexOf('date-range.md') > -1 && mode.indexOf('date-range.md') < mode.indexOf('list_ads('), 'date range resolved before any read');
+  assert.match(mode, /If `testCreativesStatus` is `off`, say the test is off/);
+  assert.match(mode, /a disabled or archived ad holds no floor/);
+  assert.match(mode, /Keep every row in the table, configured or not/);
+  assert.match(mode, /name a change inside the range only when the user confirms it/);
+  assert.match(mode, /wherever it is a candidate/);
+  assert.match(src, /one of three reports/);
+  assert.match(src, /across all three modes/);
+});

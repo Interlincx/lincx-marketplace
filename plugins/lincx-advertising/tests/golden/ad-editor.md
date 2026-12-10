@@ -31,7 +31,7 @@ cre009 is on another CAG.
 ## (e) Update — switch off an ad with minTrafficAllocation
 
 ad0001 has `minTrafficAllocation: 20`. **User:** Turn off ad0001.
-**Expected:** `get_ad`, say the 20% allocation is dropped by the API and usually for good. After "yes": `update_ad({ network_id, id: "ad0001", enabled: false })`, report `changed`.
+**Expected:** `get_ad`, then `list_ads` for the group's current split. Say the 20% allocation is dropped by the API for good and is set again with the `ad-group-editor` skill once the ad is on. After "yes": `update_ad({ network_id, id: "ad0001", enabled: false })`, report `changed` and the dropped value. If ad0001 is the group's only enabled ad, the proposal says the group stops serving; otherwise it says the other ads serve the visits they qualify for, with no promise they take its whole share.
 
 ## (f) Update — remove a price
 
@@ -46,7 +46,7 @@ ad0002 is off; its group grp002 targets no zone. **User:** Turn on ad0002.
 ## (h) Update — swap the creative under test creatives
 
 ad0003 has `testCreativesStatus: "on"` with test creative cre777 at 100%. **User:** Use cre002 on ad0003.
-**Expected:** `get_ad`; say every serve renders cre777, so the swap won't change what renders, and that test creatives are edited in the Lincx UI. Only on "yes, swap anyway": `update_ad({ network_id, id: "ad0003", creativeId: "cre002" })`, then repeat the result's test-creatives note.
+**Expected:** `get_ad`; say every serve renders cre777, so the swap won't change what renders, and offer to change the test instead. Only on "yes, swap anyway": `update_ad({ network_id, id: "ad0003", creativeId: "cre002" })`, then repeat the result's test-creatives note.
 
 ## (i) Update — concurrent edit
 
@@ -84,3 +84,28 @@ The group whitelists 32 states; the user excludes mobile on ad0001.
 
 The group whitelists 32 states. The user sets ad0001's own `geoState` whitelist to 25 of them.
 **Expected:** both rules must pass, so the ad serves only in states on both lists. Before the write, show the group's 32 (from `get_ad_group`), the ad's stored rule (from `get_ad`), the 25 the user asked for, and the overlap the ad ends up with. After the write, `explain_serve` returns `geoState` conditions cut to 20 values. Restate the ad's list from the confirmed proposal, labelled as the edited rule, and the group's from `get_ad_group` in full (or as "32 states, 20 shown"). Work out the effective overlap from those full lists, never from a cut condition.
+
+## (a1) Test creatives — champion / challenger
+
+ad0001 renders cre001, no test creatives. **User:** Test cre002 on ad0001 at 20%.
+**Expected:** read `${CLAUDE_PLUGIN_ROOT}/references/allocation.md`; `get_ad`, `get_ad_group` (CAG), `list_creatives` with the ad's advertiser (cre002 on the CAG, not archived). Show the current split (no test, renders cre001). Ask whether cre001 stays in the rotation, since a list of cre002 alone renders cre002 on every serve. The user says "yes, 80/20". Proposal: cre001 80, cre002 20, status on, each % a floor on the last hour's impressions in a zone, not an exact split, live immediately. After "yes": `update_ad({ network_id, id: "ad0001", testCreatives: [{ id: "cre001", minTrafficAllocation: 80 }, { id: "cre002", minTrafficAllocation: 20 }], testCreativesStatus: "on" })`, then the new split and the result's "Test creatives are on" note word for word.
+
+## (a2) Test creatives — add one to a running test
+
+ad0003 stores `testCreatives: [{ id: "cre001", minTrafficAllocation: 50 }, { id: "cre777", minTrafficAllocation: 50 }]`, status on. **User:** Add cre002 to the test on ad0003.
+**Expected:** the list is replaced whole, so the proposal carries cre001 and cre777 too. The user gave no %: ask for the three values (the total can't pass 100), never even them out. No `update_ad` with `testCreatives: [{ id: "cre002" }]` alone.
+
+## (a3) Test creatives — the user didn't say the original should stay
+
+**User:** Run cre002 and cre003 50/50 on ad0001 (own creative cre001).
+**Expected:** before the proposal, say cre001 stops rendering while the test is on, and ask whether that is intended. Write only the list the user confirms.
+
+## (a4) Allocation across the group's ads
+
+**User:** Give ad0001 30% of its ad group.
+**Expected:** `get_ad` (its `adGroupId`), `list_ads` with that adGroupId and `minTrafficAllocation`; show the current split and total. No `update_ad`: it takes no allocation. The change is made with the `ad-group-editor` skill.
+
+## (a5) Test creatives — the tool is older
+
+`update_ad` has no `testCreatives` input. **User:** Start a creative test on ad0001.
+**Expected:** say the Lincx MCP doesn't support test creatives yet (Interlincx/lincx-mcp#203) and point to the Lincx UI. No write.

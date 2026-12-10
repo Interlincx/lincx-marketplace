@@ -16,6 +16,8 @@ const CREATE = '## Create checklist';
 const UPDATE = '## Update checklist';
 const RENAME = '## Rename checklist';
 const TIER = '## Tier checklist';
+const ALLOC = '## Allocation checklist';
+const TESTS = '## Test creatives and traffic allocation';
 const RESULTS = '## Reading the result';
 const NEVER = '## What you never do';
 const COMMON_RESULTS = ['MAY have been created/applied', 'most likely applied', 'Nothing to change', 'belongs to network', 'is not in network', 'is archived', 'not found', 'Forbidden'];
@@ -52,26 +54,29 @@ const SPECS = {
     order: [
       [CREATE, UPDATE, ['get_campaign', 'list_creative_asset_groups', 'get_zone', 'list_ad_groups']],
       [CREATE, UPDATE, ['free radical', 'explicit confirmation']],
-      [UPDATE, RESULTS, ['get_ad_group`', 'get_ad_group_zone_reach', 'explicit confirmation']],
-      [UPDATE, RESULTS, ['enabled with no whitelisted zone', 'explicit confirmation']],
+      [UPDATE, ALLOC, ['get_ad_group`', 'get_ad_group_zone_reach', 'explicit confirmation']],
+      [UPDATE, ALLOC, ['enabled with no whitelisted zone', 'explicit confirmation']],
+      // traffic allocation across the group's ads (lincx-mcp#203): reference, split read, then confirmation, new split after
+      [ALLOC, RESULTS, ['references/allocation.md', 'list_ads', 'Show current → proposed', 'explicit confirmation', '`allocations` and `total`']],
     ],
     has: [
       [CREATE, UPDATE, ['enabled group with no zones is refused unless `allowUntargeted: true`']],
-      [UPDATE, RESULTS, ['pass it only when the user asked for exactly that', 'repeat any WARNING', 'Switching on a group with none is refused unless `allowUntargeted: true`']],
+      [UPDATE, ALLOC, ['pass it only when the user asked for exactly that', 'repeat any WARNING', 'Switching on a group with none is refused unless `allowUntargeted: true`']],
       [RESULTS, NEVER, ['WARNING that the group targets no zone']],
       [NEVER, undefined, ['Pass `allowUntargeted` without the user asking', /Pass `allowNewKeys` without a confirmed source/, /Build a `set` from memory/]],
       [undefined, undefined, ['never echo the whole list']],
+      [ALLOC, RESULTS, ['**floor**, not a split', /has no `adAllocations` input .*lincx-mcp#203/, 'A request to only show the split ends here', 'in the **same call**', 'A disabled ad can\'t hold one', 'Pass `adAllocations` **alone**', 'no other ad of the group serves']],
       // targeting keys beyond zones (lincx-mcp#197)
       ['## Targeting keys beyond zones', CREATE, ['${CLAUDE_PLUGIN_ROOT}/references/targeting-keys.md', /never edited through `params`/, /has no `params` input .*lincx-mcp#197/]],
-      [UPDATE, RESULTS, ['get_event_stats_keys', 'not lost reach', /`valuesTotal` greater than the `values` shown/, "can't be rebuilt from the proposal", /an `excludes` condition \(a blacklist\) works with no source/, 'goes live immediately everywhere the group serves', 'repeat a schedule from the confirmed proposal', /Event fields such as `siteId` are not request keys: to target one site, channel or experience exactly, use its zones/]],
+      [UPDATE, ALLOC, ['get_event_stats_keys', 'not lost reach', /`valuesTotal` greater than the `values` shown/, "can't be rebuilt from the proposal", /an `excludes` condition \(a blacklist\) works with no source/, 'goes live immediately everywhere the group serves', 'repeat a schedule from the confirmed proposal', /Event fields such as `siteId` are not request keys: to target one site, channel or experience exactly, use its zones/]],
     ],
     lacks: [
       [NEVER, undefined, [/other targeting keys/]],
       [undefined, undefined, [/target zones or `channelType` instead/]],
     ],
-    results: ['targeting lists changed since they were read', 'targeting problem', "could not read the network's event keys", 'is edited with addZoneIds', 'is edited with addExceptZoneIds', 'in both add and remove', 'not a Lincx targeting key', 'zone lists changed since they were read', 'changed since it was read', 'duplicate items', "could not read the network's zones", 'does not show', 'is a free radical', 'makes it a free radical', 'outside its flight window', 'is switched off'],
+    results: ['allocation problem', "the total can't pass 100", 'pass adAllocations alone', 'Stopped at ad', "could not read ad group …'s ads", 'targeting lists changed since they were read', 'targeting problem', "could not read the network's event keys", 'is edited with addZoneIds', 'is edited with addExceptZoneIds', 'in both add and remove', 'not a Lincx targeting key', 'zone lists changed since they were read', 'changed since it was read', 'duplicate items', "could not read the network's zones", 'does not show', 'is a free radical', 'makes it a free radical', 'outside its flight window', 'is switched off'],
     extra(section) {
-      const update = section(UPDATE, RESULTS);
+      const update = section(UPDATE, ALLOC);
       assert.ok(update.lastIndexOf('get_ad_group_zone_reach') > update.indexOf('explicit confirmation'), 'reach is read again after the write');
       assert.ok(update.indexOf('targeting-keys.md') > -1 && update.indexOf('targeting-keys.md') < update.indexOf('explicit confirmation'), 'targeting reference before the confirmation');
       assert.ok(update.lastIndexOf('explain_serve') > update.indexOf('explicit confirmation'), 'explain_serve after the write');
@@ -85,20 +90,25 @@ const SPECS = {
       [UPDATE, RESULTS, ['get_ad_group_zone_reach', 'explicit confirmation']],
       // a creative swap reads the group's CAG first
       [UPDATE, RESULTS, ['`get_ad_group` with the ad', 'list_creatives']],
+      // test creatives (lincx-mcp#203): the stored list is shown before the proposal
+      [UPDATE, RESULTS, ['**Test creatives?**', 'show the current split', 'explicit confirmation', 'show the new split']],
     ],
     has: [
       ['## Prices are money', CREATE, ['exact number the user gave', 'Never infer, round, convert or carry a price over', 'Repeat every price back', 'greater than 0', 'cpc 1000, cpa 10000']],
       [CREATE, UPDATE, ['free radical']],
-      [UPDATE, RESULTS, ['minTrafficAllocation', '`null` removes a price', "testCreativesStatus: 'on'", 'swapping the creative of an enabled ad?** `get_ad_group_zone_reach', 'usually dropped for good']],
+      [UPDATE, RESULTS, ['minTrafficAllocation', '`null` removes a price', "testCreativesStatus: 'on'", 'swapping the creative of an enabled ad?** `get_ad_group_zone_reach', 'it is dropped for good', "If this is the group's last enabled, non-archived ad, say the group stops serving", "testCreativesStatus: 'off'` in the same call if the test is on"]],
       [NEVER, undefined, ['Invent, round or reuse a price', 'Create or switch on an ad without saying where it will serve', /Pass `allowNewKeys` without a confirmed source/]],
       // ad-level targeting (lincx-mcp#197)
       ['## Ad-level targeting', CREATE, ['${CLAUDE_PLUGIN_ROOT}/references/targeting-keys.md', "run **after** the ad group's", /has no `params` input .*lincx-mcp#197/]],
       [UPDATE, RESULTS, ["`get_ad_group`): show the group's rule", 'get_event_stats_keys', /`valuesTotal` greater than the `values` shown/, "can't be rebuilt from the proposal", 'the reference lists the few request keys it never reports', "Removing the ad's last `params.zoneId` under a group with no zones makes the ad a free radical", "unless the ad has its own `params.zoneId`", 'read the top-level `verdict` and `conditions` back', '`excludedByDefault`) is a valid target', /an `excludes` condition \(a blacklist\) works with no source/, '`get_zone` shows a listed value in the `dataAttributesDefault` of a zone the entity can still reach after the edit', 'say no matching traffic is verified before asking for confirmation', 'offer it only when the user wants the whole category']],
       [RESULTS, NEVER, ['An input validation error on `params` / `exceptParams`']],
+      [TESTS, CREATE, ['references/allocation.md', '**floor**, not a split', /has no `testCreatives` input .*lincx-mcp#203/, 'list_ads({ network_id, adGroupId', '`ad-group-editor` skill']],
+      [UPDATE, RESULTS, ['is the **whole list**', "Ask whether the ad's own creative stays in the rotation", 'never fill in or even out a %', 'the total at most 100', 'set again afterwards with the `ad-group-editor` skill']],
     ],
     lacks: [
       [RESULTS, NEVER, [/already allocate 100%/]],
-      [undefined, undefined, [/re-enabling does not bring it back/, /target zones or `channelType` instead/]],
+      [undefined, undefined, [/re-enabling does not bring it back/, /target zones or `channelType` instead/, /Lincx UI job/, /set again in the Lincx UI/, /allocations are changed in the Lincx UI/]],
+      [NEVER, undefined, [/test creatives, traffic allocation/]],
       [NEVER, undefined, [/ad-level targeting/]],
       [UPDATE, RESULTS, [/read the `offer` `conditions` back/]],
     ],
@@ -107,7 +117,7 @@ const SPECS = {
       assert.ok(update.indexOf('targeting-keys.md') > -1 && update.indexOf('targeting-keys.md') < update.indexOf('explicit confirmation'), 'targeting reference before the confirmation');
       assert.ok(update.lastIndexOf('conditions') > update.indexOf('explicit confirmation'), 'conditions read after the write');
     },
-    results: ['targeting problem', 'not a Lincx targeting key', 'in both add and remove', "could not read the network's event keys", "could not read the network's zones", 'not in ad group … zone whitelist', "in ad group …'s blacklist", "the group's list replaces the ad's", 'did not apply', 'Sum of ads traffic allocations within AdGroup should be equal or lower than 100%', 'changed since it was read', 'WARNING that the ad group targets no zone', 'Test creatives are on', 'was dropped', 'pick another creative'],
+    results: ['Test creatives are on', 'Test creatives are off', 'lists creative … twice', "'on' needs at least one test creative", "the only test creative is the ad's own creative", 'pick another test creative', 'targeting problem', 'not a Lincx targeting key', 'in both add and remove', "could not read the network's event keys", "could not read the network's zones", 'not in ad group … zone whitelist', "in ad group …'s blacklist", "the group's list replaces the ad's", 'did not apply', 'Sum of ads traffic allocations within AdGroup should be equal or lower than 100%', 'changed since it was read', 'WARNING that the ad group targets no zone', 'was dropped', 'pick another creative'],
   },
   'creative-editor': {
     order: [
@@ -219,4 +229,29 @@ test('cag-fields reference: template name first, target CAG checked, reuse befor
   assert.doesNotMatch(ref, /`image_url` is for a network that has no image field yet/);
   assert.match(ref, /Not yet a sweep of production networks/, 'says what the names table is built from');
   for (const name of ['adId', 'adGroupId', 'clickId', 'adverseClickId', 'properties', 'zoneId', 'templateId', '_index', 'href', 'forced', 'disallowedPositions', 'groupOffer']) assert.ok(ref.includes(`\`${name}\``), name);
+});
+
+test('allocation reference: floor not split, 100 exclusive, sum, disabled ad, test creatives replace, the three examples', () => {
+  const ref = readFileSync(resolve(here, '..', 'references', 'allocation.md'), 'utf8');
+  for (const text of [
+    '**A floor, not a split.**',
+    'does not produce an exact 30/70',
+    '**100 = exclusive.**',
+    "**The total can't pass 100.**",
+    'enabled, non-archived ads',
+    '**A disabled ad loses its allocation.**',
+    'Switching the ad back on does not restore it',
+    "**Test creatives replace the ad's creative.**",
+    'List the original creative too',
+    '**A/B split, ads.**', '**Champion / challenger at 80/20, ads.**', '**Exclusive 100, ads.**',
+    '**A/B split, creatives.**', '**Champion / challenger at 80/20, creatives.**', '**Exclusive 100, creatives.**',
+    'adAllocations: { ad0001: 100, ad0002: null }',
+    '## Checking the actual share',
+    'If the rows total zero there was no traffic',
+  ]) assert.ok(ref.includes(text), text);
+  // every example's percentages stay within 100
+  for (const m of ref.matchAll(/adAllocations: \{([^}]*)\}|testCreatives: \[([^\]]*)\]/g)) {
+    const sum = [...(m[1] ?? m[2]).matchAll(/: (\d+)/g)].reduce((n, x) => n + Number(x[1]), 0);
+    assert.ok(sum <= 100, `${m[0]} totals ${sum}`);
+  }
 });
