@@ -80,6 +80,8 @@ test('mixed tiers inside one ad\'s creative test are not fixed by splitting the 
   assert.match(row, /Moving the ad doesn't help/);
   assert.match(row, /`testCreativesStatus: 'on'`/, 'only an active test rotates');
   assert.match(row, /`creative-editor` → `update_creative`/);
+  assert.match(row, /`ad-editor` → `update_ad`/, 'the test itself is an ad edit, not a Lincx UI job');
+  assert.doesNotMatch(row, /Lincx UI/);
   assert.doesNotMatch(row, /split the ad group/);
 });
 
