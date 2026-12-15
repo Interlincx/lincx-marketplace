@@ -219,6 +219,7 @@ function handleCtaListSplits(zone) {
 
 - [ ] Place outside the `{{#ads}}` loop, inside the wrapper.
 - [ ] Include advertising disclosure, trademark disclaimer, and (for health offers) health disclaimer.
+- [ ] Write Privacy Policy, Terms of Use, and any additional footer site links (other disclaimers, Contact Us, and similar) as relative paths (for example `href="/privacy"` or `href="/terms"`). The browser resolves a relative path against the host of the page the zone is on, so the same template can be used across zones on different sites, and a zone used on multiple sites follows the URL of the page the zone script is on. The path depends on the page the site serves; do not use an absolute URL to one site's domain.
 - [ ] Dynamic year: `const yearEl = footer.querySelector('.footer-year')`, then `if (yearEl) yearEl.textContent = new Date().getFullYear()`, where `footer` is this zone's footer (`patterns.md` §14), never an id lookup.
 - [ ] Dynamic hostname: `const locEl = footer.querySelector('.footer-location')`, then `if (locEl) locEl.textContent = window.location.hostname`.
 - [ ] Guard with `if (element)` checks — do not assume the element exists.
