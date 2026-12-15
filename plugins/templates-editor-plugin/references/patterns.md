@@ -442,6 +442,8 @@ Keep outside `{{#ads}}`. Reuse verbatim and edit the brand/domain line at the bo
 
 The script finds its footer from its parent: the footer itself in place, else the `.footer` inside the zone's mount, where lincx-core appends it. Use classes, not ids: two zones on one page would repeat an id.
 
+When the footer includes links to Privacy Policy and Terms of Use, and any additional site links such as other disclaimers or Contact Us, write those `href`s as relative paths (for example `href="/privacy"` or `href="/terms"`). The browser resolves a relative path against the host of the page the zone is on. That lets the same template be used across zones on different sites, and if the same zone is used on multiple sites, the footer links follow the URL of the page the zone script is on. The path depends on the page the site serves: canonical example 1 uses `/privacy.html`, `/terms.html`, `/disclosure.html`, and `/contact.html`; other live templates use paths such as `/privacy` and `/tos`. Do not write an absolute URL to one site's domain.
+
 ```css
 .footer {
   text-align: center;
