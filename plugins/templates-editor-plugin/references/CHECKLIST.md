@@ -53,7 +53,7 @@ Every template MUST have this shape:
 
 - [ ] Use `{{{ triple-brace }}}` for any field the CAG marks as HTML-bearing (typical examples: `offer_headline`, `offer_text`, `cta_text`, `listicle_headline`, `cta_subtext`, `offer_disclaimer`, `promo` — but verify against the CAG for *your* template).
 - [ ] Use `{{ double-brace }}` for URLs, IDs, alt text, and plain data (typical examples: `href`, `src`, `image`, `adId`, `author_name`, `src_author`, `rating_score`, `rating_stars`).
-- [ ] For array-typed fields, use `{{#field_name}}…{{/field_name}}` with `{{.}}` for the current value and `{{_index}}` for position.
+- [ ] For array-typed fields, use `{{#field_name}}…{{/field_name}}` with `{{.}}` for the current value. `{{_index}}` is the **ad's** 0-based position, inside these loops too: there is no token for the item's own position.
 - [ ] **Never rename fields from the CAG.** Whatever name the CAG uses, use exactly that in the template. If the CAG has a legacy typo (e.g. the `listical_headline` typo in one older CAG), keep the typo for that template — do NOT "correct" it. Do NOT propagate a legacy typo into a different CAG's template either.
 - [ ] **Never use a field the CAG doesn't expose.** If the brief needs a field that isn't in the CAG, stop and coordinate a CAG update first.
 
@@ -236,7 +236,23 @@ function handleCtaListSplits(zone) {
 
 ---
 
-## 13. Final review before handing off
+## 13. Server-rendered (SSR) zones only
+
+Skip this section unless the user says the template will be server-rendered (`lincx-ssr`). There the visitor gets the rendered markup first, and the template's scripts run after the page has loaded. The JS in §8–§11 still works, but whatever it builds is missing or wrong until then, and stays that way with JavaScript off.
+
+- [ ] The markup alone is enough: every offer shows its headline, text, image and a working link before any script runs.
+- [ ] No `Label|URL` entries in `cta_list`: the whole entry is the `href` until the JS split runs. Use `{{href}}` with a label field, or ask for separate label and URL fields in the CAG (§3).
+- [ ] No `initGroupOffer` or other reorder in a script after the markup: ads would move while the visitor reads. For a tiered zone use the `beforeLoad` hook with `lincxStandardGrouping`; it also moves ads, but before any ad is counted.
+- [ ] JS only adds what can appear late: video lazy-load and keep-playing, a sticky bar's close button, a date or footer year. Reserve its space so nothing jumps.
+- [ ] Images use a real `src` with native `loading="lazy"`, never `data-src`, and have `width`/`height` or a CSS `aspect-ratio`.
+- [ ] One root element holds everything. With a second one beside it, only the ads block is kept.
+- [ ] Scripts are plain `<script>` or `<script src="…">` with no other attribute, and come after any `beforeLoad` hook.
+- [ ] Only CAG fields, as in §3. Server-side fields such as `ctas`, `ratingLabel` or `page.year` are not available to live templates and render empty.
+- [ ] Verify with JavaScript disabled: every offer shows with its text, and every link goes to the right URL.
+
+---
+
+## 14. Final review before handing off
 
 - [ ] **Every `{{...}}` token in the template is a field the CAG actually defines.** No phantom fields. No fields copied from a different template's CAG.
 - [ ] Every field the template uses matches the CAG's spelling and casing exactly.
